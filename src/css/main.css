@@ -1786,8 +1786,52 @@ html.js .moment-feed .moment-card[data-reveal].is-visible { transform: none; }
 .hk-stage.is-loading .hk-text { opacity: 0.45; }
 .hk-next:disabled { opacity: 0.65; cursor: progress; }
 
+/* 初次进入的一次性淡入：沿用首页卡片的观感（上移 + 轻微缩放 + 去模糊），
+   页头 → 卡片 → 分类 → 句子 → 按钮依次错开，读起来像"句子被轻轻放上来"。
+   fill-mode 必须是 backwards：如果写 both，动画结束后仍会压住 opacity / transform，
+   「换一句」的 .is-swapping 过渡就失效了。 */
+@keyframes hk-enter {
+  from { opacity: 0; transform: translateY(20px) scale(0.985); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes hk-enter-panel {
+  from { opacity: 0; transform: translateY(12px) scale(0.994); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes hk-glow-in {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 0.55; transform: none; }
+}
+html.js .hitokoto-page .hitokoto-head { animation: hk-enter 0.6s cubic-bezier(0.22, 0.9, 0.3, 1) 0.02s backwards; }
+html.js .hitokoto-page .hk-stage { animation: hk-enter-panel 0.66s cubic-bezier(0.22, 0.9, 0.3, 1) 0.08s backwards; }
+html.js .hitokoto-page .hk-glow { animation: hk-glow-in 0.9s ease 0.1s backwards; }
+html.js .hitokoto-page .hk-cats { animation: hk-enter 0.55s cubic-bezier(0.22, 0.9, 0.3, 1) 0.2s backwards; }
+html.js .hitokoto-page .hk-quote { animation: hk-enter 0.7s cubic-bezier(0.22, 0.9, 0.3, 1) 0.26s backwards; }
+html.js .hitokoto-page .hk-actions { animation: hk-enter 0.6s cubic-bezier(0.22, 0.9, 0.3, 1) 0.36s backwards; }
+html.js .hitokoto-page .hk-hint { animation: hk-enter 0.5s cubic-bezier(0.22, 0.9, 0.3, 1) 0.44s backwards; }
+
 .hk-dialog { width: min(100% - 32px, 520px); max-height: min(88vh, 720px); padding: 0; border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); background: var(--surface); color: var(--text); box-shadow: var(--shadow-hover); overflow: auto; }
 .hk-dialog::backdrop { background: rgba(10, 14, 20, 0.46); backdrop-filter: blur(3px); }
+/* 投递弹窗：和友链申请弹窗同一套节奏——弹起 + 背景压暗 + 字段依次浮现。 */
+.hk-dialog[open] { animation: hk-dialog-in 0.36s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+.hk-dialog[open]::backdrop { animation: hk-dialog-backdrop-in 0.3s ease both; }
+.hk-dialog.is-closing { animation: hk-dialog-out 0.2s cubic-bezier(0.4, 0, 1, 1) both; }
+.hk-dialog.is-closing::backdrop { animation: hk-dialog-backdrop-out 0.2s ease both; }
+.hk-dialog[open] .hk-form-head,
+.hk-dialog[open] .hk-form > label,
+.hk-dialog[open] .hk-form-foot { animation: hk-field-in 0.44s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+.hk-dialog[open] .hk-form-head { animation-delay: 0.04s; }
+.hk-dialog[open] .hk-form > label:nth-of-type(1) { animation-delay: 0.1s; }
+.hk-dialog[open] .hk-form > label:nth-of-type(2) { animation-delay: 0.13s; }
+.hk-dialog[open] .hk-form > label:nth-of-type(3) { animation-delay: 0.16s; }
+.hk-dialog[open] .hk-form > label:nth-of-type(4) { animation-delay: 0.19s; }
+.hk-dialog[open] .hk-form > label:nth-of-type(5) { animation-delay: 0.22s; }
+.hk-dialog[open] .hk-form-foot { animation-delay: 0.27s; }
+@keyframes hk-dialog-in { from { opacity: 0; transform: translateY(22px) scale(0.955); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes hk-dialog-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px) scale(0.985); } }
+@keyframes hk-dialog-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hk-dialog-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes hk-field-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .hk-form { display: grid; gap: 14px; padding: 22px 24px 24px; }
 .hk-form-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hk-form-head h2 { margin: 0; font-size: 1.12rem; letter-spacing: 0.04em; }
@@ -1826,6 +1870,17 @@ html.js .moment-feed .moment-card[data-reveal].is-visible { transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .hk-text, .hk-meta, .hk-act { transition: none; }
+  html.js .hitokoto-page .hitokoto-head,
+  html.js .hitokoto-page .hk-stage,
+  html.js .hitokoto-page .hk-glow,
+  html.js .hitokoto-page .hk-cats,
+  html.js .hitokoto-page .hk-quote,
+  html.js .hitokoto-page .hk-actions,
+  html.js .hitokoto-page .hk-hint { animation: none; }
+  .hk-dialog[open], .hk-dialog.is-closing,
+  .hk-dialog[open] .hk-form-head,
+  .hk-dialog[open] .hk-form > label,
+  .hk-dialog[open] .hk-form-foot { animation: none; }
 }
 
 /* ---------- legacy engines: no color-mix() ----------

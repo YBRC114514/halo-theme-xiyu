@@ -108,7 +108,7 @@
     <th:block th:with="sp=${steamFinder.getProfile()}">
       <section class="widget steam-widget" th:if="${sp != null and sp.summary != null}" aria-label="Steam 状态"
                  th:with="steamAvatar=${not #strings.isEmpty(sp.summary.avatarMedium) ? sp.summary.avatarMedium : (not #strings.isEmpty(sp.summary.avatarFull) ? sp.summary.avatarFull : (sp.summary.avatar ?: ''))}">
-        <h2 class="widget-title"><svg class="icon" aria-hidden="true"><use href="#i-steam"></use></svg>Steam</h2>
+        <h2 class="widget-title"><svg class="icon icon-fill" aria-hidden="true"><use href="#i-steam"></use></svg>Steam</h2>
         <div class="steam-mini">
           <a class="steam-mini-avatar" th:href="${#strings.isEmpty(sp.summary.profileUrl) ? '/steam' : sp.summary.profileUrl}"
              th:target="${#strings.isEmpty(sp.summary.profileUrl) ? '_self' : '_blank'}" rel="noopener noreferrer" aria-label="Steam 个人主页">

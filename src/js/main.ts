@@ -2226,13 +2226,35 @@ function initHitokotoPage(): void {
     void copyValue(link, name ? "分享链接已复制" : "链接已复制");
   });
 
+  // 关闭时先播 0.2s 淡出再真正 close，和友链申请弹窗一致；
+  // 浏览器若跳过 animationend（后台标签、低端 GPU），用定时器兜底。
+  let closingDialog = false;
   const closeDialog = (): void => {
-    if (!dialog) return;
-    if (typeof dialog.close === "function") dialog.close();
-    else dialog.removeAttribute("open");
+    if (!dialog || !dialog.open || closingDialog) return;
+    if (reducedMotion) {
+      dialog.close();
+      return;
+    }
+    closingDialog = true;
+    dialog.classList.add("is-closing");
+    const finish = (): void => {
+      if (!closingDialog) return;
+      closingDialog = false;
+      dialog.classList.remove("is-closing");
+      dialog.close();
+    };
+    const onEnd = (event: AnimationEvent): void => {
+      if (event.target !== dialog || event.animationName !== "hk-dialog-out") return;
+      dialog.removeEventListener("animationend", onEnd);
+      finish();
+    };
+    dialog.addEventListener("animationend", onEnd);
+    window.setTimeout(finish, 340);
   };
   page.querySelector<HTMLButtonElement>("[data-hk-submit]")?.addEventListener("click", () => {
     if (!dialog) return;
+    closingDialog = false;
+    dialog.classList.remove("is-closing");
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "");
     window.setTimeout(() => contentArea?.focus(), 60);
@@ -2242,6 +2264,21 @@ function initHitokotoPage(): void {
   });
   dialog?.addEventListener("click", (event) => {
     if (event.target === dialog) closeDialog();
+  });
+  dialog?.addEventListener("cancel", (event) => {
+    // Esc 也走淡出，不然会"啪"地消失
+    event.preventDefault();
+    closeDialog();
+  });
+  // 合成键盘事件不会触发原生 cancel，和友链申请弹窗一样在元素上兜一层
+  dialog?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    closeDialog();
+  });
+  dialog?.addEventListener("close", () => {
+    closingDialog = false;
+    dialog?.classList.remove("is-closing");
   });
   contentArea?.addEventListener("input", () => {
     if (counter) counter.textContent = `${contentArea.value.length} / 500`;
