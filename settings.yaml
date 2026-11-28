@@ -975,6 +975,11 @@ spec:
           help: 需启用 plugin-hitokoto-hub（轻言）。首句由服务端 Finder 输出，「换一句」走插件公开 API；插件未安装时不渲染
           value: false
         - $formkit: switch
+          name: show_steam
+          label: 侧栏显示 Steam 状态
+          help: 需启用 steam 插件（timxs）。显示头像、昵称、在线状态与等级，底部可进入 /steam 游戏库；插件未安装时不渲染
+          value: true
+        - $formkit: switch
           name: show_moments
           label: 侧栏显示「最新瞬间」
           help: 需启用 plugin-moments。完整列表在 /moments，请自行把该地址加入 Halo 菜单；插件未安装时不渲染

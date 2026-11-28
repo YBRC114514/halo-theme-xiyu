@@ -1,0 +1,86 @@
+<div class="shell hitokoto-page" data-hitokoto-page>
+      <div class="page-head hitokoto-head">
+        <nav class="breadcrumb" aria-label="面包屑"><a th:href="@{/}">首页</a><span>/</span><span>轻言</span></nav>
+        <h1>轻言</h1>
+        <p>轻拾人间辞藻，言说万千心绪。随机取一句，也许正好落在你今天的心上。</p>
+      </div>
+
+      <section class="hk-stage" aria-label="轻言句子">
+        <span class="hk-glow hk-glow-a" aria-hidden="true"></span>
+        <span class="hk-glow hk-glow-b" aria-hidden="true"></span>
+
+        <div class="hk-cats" data-hk-cats role="group" aria-label="按分类筛选">
+          <button class="chip is-active" type="button" data-hk-cat="" aria-pressed="true">全部</button>
+        </div>
+
+        <figure class="hk-quote" data-hk-quote
+                th:with="hkList=${sharedSentence != null and not #lists.isEmpty(sharedSentence) ? sharedSentence : hitokotoFinder.randomSentences(1, null)},
+                         hkQuote=${hkList != null and not #lists.isEmpty(hkList) ? hkList[0] : null}"
+                th:attr="data-name=${hkQuote != null ? hkQuote.name : ''},
+                         data-likes=${hkQuote != null ? hkQuote.likeCount : 0},
+                         data-category=${hkQuote != null ? hkQuote.categoryName : ''}">
+          <span class="hk-mark" aria-hidden="true">&ldquo;</span>
+          <blockquote class="hk-text" data-hk-text aria-live="polite"
+                      th:text="${hkQuote != null ? hkQuote.content : '这里还没有句子，先去后台添上几句吧。'}">正在取一句…</blockquote>
+          <figcaption class="hk-meta">
+            <span class="hk-byline" data-hk-byline
+                  th:text="${hkQuote == null ? '' : ((#strings.isEmpty(hkQuote.author) ? '佚名' : hkQuote.author) + (#strings.isEmpty(hkQuote.source) ? '' : ' · 《' + hkQuote.source + '》'))}">佚名</span>
+            <span class="hk-tag" data-hk-tag hidden></span>
+          </figcaption>
+        </figure>
+
+        <div class="hk-actions">
+          <button class="btn btn-gradient hk-next" type="button" data-hk-next>
+            <svg class="icon" aria-hidden="true"><use href="#i-shuffle"></use></svg><span>换一句</span>
+          </button>
+          <button class="hk-act" type="button" data-hk-like aria-pressed="false" aria-label="点赞这句">
+            <svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg>
+            <span data-hk-like-count th:text="${hkQuote != null ? hkQuote.likeCount : 0}">0</span>
+          </button>
+          <button class="hk-act" type="button" data-hk-copy aria-label="复制句子">
+            <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg><span>复制</span>
+          </button>
+          <button class="hk-act" type="button" data-hk-share aria-label="复制分享链接">
+            <svg class="icon" aria-hidden="true"><use href="#i-link"></use></svg><span>分享</span>
+          </button>
+          <button class="hk-act" type="button" data-hk-submit aria-label="投递句子" th:if="${submissionEnabled == true}">
+            <svg class="icon" aria-hidden="true"><use href="#i-send"></use></svg><span>投递</span>
+          </button>
+        </div>
+
+        <p class="hk-hint">按 <kbd>空格</kbd> 换一句 · 双击句子点赞</p>
+      </section>
+
+      <dialog class="hk-dialog" data-hk-dialog aria-labelledby="hk-dialog-title" th:if="${submissionEnabled == true}">
+        <form class="hk-form" data-hk-form>
+          <div class="hk-form-head">
+            <h2 id="hk-dialog-title">投递一句</h2>
+            <button class="hk-dialog-close" type="button" data-hk-close aria-label="关闭">
+              <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+            </button>
+          </div>
+          <label>句子内容
+            <textarea name="content" rows="4" maxlength="500" required placeholder="写下你想分享的那一句话…"></textarea>
+            <span class="hk-count" data-hk-count>0 / 500</span>
+          </label>
+          <label>分类
+            <select name="categoryName" required data-hk-select>
+              <option value="">加载中…</option>
+            </select>
+          </label>
+          <label>作者
+            <input type="text" name="author" maxlength="50" placeholder="留空则记为匿名" />
+          </label>
+          <label>来源
+            <input type="text" name="source" maxlength="100" placeholder="如书名、电影、歌曲等" />
+          </label>
+          <label>你的昵称
+            <input type="text" name="submitterName" maxlength="50" placeholder="让管理员知道是谁投递的" />
+          </label>
+          <div class="hk-form-foot">
+            <button class="btn" type="button" data-hk-close>取消</button>
+            <button class="btn btn-gradient" type="submit" data-hk-send>投递</button>
+          </div>
+        </form>
+      </dialog>
+    </div>

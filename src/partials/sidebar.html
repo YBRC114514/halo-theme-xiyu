@@ -25,6 +25,39 @@
     </div>
   </section>
 
+  <!-- Steam 状态 / steam 插件（timxs）。Finder 只在插件启用时存在，
+       所以整块放在 pluginFinder 守卫里面；没有配置档时也不渲染空壳。 -->
+  <th:block th:if="${theme.config.plugins != null and theme.config.plugins.show_steam != false and pluginFinder.available('steam')}">
+    <th:block th:with="sp=${steamFinder.getProfile()}">
+      <section class="widget steam-widget" th:if="${sp != null and sp.summary != null}" aria-label="Steam 状态"
+                 th:with="steamAvatar=${not #strings.isEmpty(sp.summary.avatarMedium) ? sp.summary.avatarMedium : (not #strings.isEmpty(sp.summary.avatarFull) ? sp.summary.avatarFull : (sp.summary.avatar ?: ''))}">
+        <h2 class="widget-title"><svg class="icon" aria-hidden="true"><use href="#i-steam"></use></svg>Steam</h2>
+        <div class="steam-mini">
+          <a class="steam-mini-avatar" th:href="${#strings.isEmpty(sp.summary.profileUrl) ? '/steam' : sp.summary.profileUrl}"
+             th:target="${#strings.isEmpty(sp.summary.profileUrl) ? '_self' : '_blank'}" rel="noopener noreferrer" aria-label="Steam 个人主页">
+            <img th:if="${not #strings.isEmpty(steamAvatar)}" th:src="${steamAvatar}" th:alt="${sp.summary.personaName}" loading="lazy" />
+            <span th:if="${#strings.isEmpty(steamAvatar)}">S</span>
+          </a>
+          <div class="steam-mini-body">
+            <a class="steam-mini-name" th:href="${#strings.isEmpty(sp.summary.profileUrl) ? '/steam' : sp.summary.profileUrl}"
+               th:target="${#strings.isEmpty(sp.summary.profileUrl) ? '_self' : '_blank'}" rel="noopener noreferrer"
+               th:text="${#strings.isEmpty(sp.summary.personaName) ? 'Steam 玩家' : sp.summary.personaName}">Steam 玩家</a>
+            <span class="steam-mini-state">
+              <i class="steam-dot" aria-hidden="true"
+                 th:classappend="${sp.summary.personaState == null or sp.summary.personaState == 0 ? 'is-offline' : (sp.summary.personaState == 2 ? 'is-busy' : (sp.summary.personaState == 3 or sp.summary.personaState == 4 ? 'is-away' : 'is-online'))}"></i>
+              <span th:text="${#strings.isEmpty(sp.statusText) ? '离线' : sp.statusText}">离线</span>
+            </span>
+            <span class="steam-mini-level" th:if="${sp.steamLevel != null and sp.steamLevel > 0}" th:text="|等级 ${sp.steamLevel}|">等级 0</span>
+          </div>
+        </div>
+        <p class="steam-mini-game" th:if="${not #strings.isEmpty(sp.summary.gameExtraInfo)}">
+          正在玩 <strong th:text="${sp.summary.gameExtraInfo}">游戏</strong>
+        </p>
+        <a class="steam-mini-more" th:href="@{/steam}">查看游戏库<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+      </section>
+    </th:block>
+  </th:block>
+
   <section class="widget" th:with="cats = ${categoryFinder.listAll()}">
     <h2 class="widget-title"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>文章分类</h2>
     <ul class="widget-list" th:if="${not #lists.isEmpty(cats)}">

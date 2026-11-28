@@ -1,0 +1,11 @@
+<!doctype html>
+<html xmlns:th="https://www.thymeleaf.org" th:replace="~{layout :: html(head = ~{::head}, content = ~{::content})}">
+  <th:block th:fragment="head">
+    <title th:text="|轻言 - ${site.title}|">轻言 - 熹屿 Xiyu</title>
+    <include src="partials/seo.html" canonical="${site.url + '/hitokoto'}" title="|轻言 - ${site.title}|" description="'轻拾人间辞藻，言说万千心绪——随机取一句，也正好落在你今天的心上。'" image="${site.logo}" type="website" />
+  </th:block>
+
+  <th:block th:fragment="content">
+    <include src="partials/hitokoto-body.html" />
+  </th:block>
+</html>

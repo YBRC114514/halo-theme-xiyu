@@ -1971,6 +1971,347 @@ function initHitokoto(): void {
 }
 
 /* ------------------------------------------------------------------ *
+ * 轻言独立页（/hitokoto）：随机一句、分类筛选、点赞、复制与访客投递
+ * 插件自带独立页面，这里只接管视觉；数据仍走插件的公开接口。
+ * ------------------------------------------------------------------ */
+
+type HitokotoQuote = {
+  name?: string;
+  /* 公开接口把元数据名放在 metaName 上，服务端模板渲染的是 name */
+  metaName?: string;
+  content?: string;
+  author?: string;
+  source?: string;
+  categoryName?: string;
+  likeCount?: number;
+};
+
+type HitokotoCategory = { name?: string; displayName?: string; sentenceCount?: number };
+
+function initHitokotoPage(): void {
+  const page = $<HTMLElement>("[data-hitokoto-page]");
+  if (!page) return;
+  const stage = page.querySelector<HTMLElement>(".hk-stage");
+  const quoteEl = page.querySelector<HTMLElement>("[data-hk-quote]");
+  const textEl = page.querySelector<HTMLElement>("[data-hk-text]");
+  const bylineEl = page.querySelector<HTMLElement>("[data-hk-byline]");
+  const tagEl = page.querySelector<HTMLElement>("[data-hk-tag]");
+  const nextBtn = page.querySelector<HTMLButtonElement>("[data-hk-next]");
+  const likeBtn = page.querySelector<HTMLButtonElement>("[data-hk-like]");
+  const likeCountEl = page.querySelector<HTMLElement>("[data-hk-like-count]");
+  const copyBtn = page.querySelector<HTMLButtonElement>("[data-hk-copy]");
+  const shareBtn = page.querySelector<HTMLButtonElement>("[data-hk-share]");
+  const chipBox = page.querySelector<HTMLElement>("[data-hk-cats]");
+  if (!quoteEl || !textEl) return;
+
+  const API = "/apis/public.api.hitokotohub.puresky.top/v1alpha1";
+  const LIKED_KEY = "xiyu-hitokoto-liked";
+  /* 分类 name → 展示名，顺带给句子标签用 */
+  const labels = new Map<string, string>();
+
+  let name = quoteEl.dataset.name || "";
+  let likes = Number(quoteEl.dataset.likes || 0) || 0;
+  let category = "";
+  let busy = false;
+
+  const likedNames = (): Set<string> => {
+    try {
+      const parsed: unknown = JSON.parse(localStorage.getItem(LIKED_KEY) || "[]");
+      return new Set(Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : []);
+    } catch (_) {
+      return new Set();
+    }
+  };
+  const isLiked = (target: string): boolean => !!target && likedNames().has(target);
+  const rememberLike = (target: string, liked: boolean): void => {
+    try {
+      const set = likedNames();
+      if (liked) set.add(target);
+      else set.delete(target);
+      localStorage.setItem(LIKED_KEY, JSON.stringify(Array.from(set).slice(-200)));
+    } catch (_) {
+      /* 隐私模式写不了 localStorage，就当没记住 */
+    }
+  };
+
+  const paintLike = (): void => {
+    if (likeCountEl) likeCountEl.textContent = String(Math.max(0, likes));
+    if (likeBtn) likeBtn.setAttribute("aria-pressed", String(isLiked(name)));
+  };
+  const paintTag = (): void => {
+    if (!tagEl) return;
+    const label = labels.get(quoteEl.dataset.category || "") || "";
+    tagEl.textContent = label;
+    tagEl.hidden = !label;
+  };
+
+  const byline = (quote: HitokotoQuote): string => {
+    const author = (quote.author || "").trim() || "佚名";
+    const source = (quote.source || "").trim();
+    return source ? `${author} · 《${source}》` : author;
+  };
+
+  const apply = (quote: HitokotoQuote): void => {
+    name = quote.metaName || quote.name || "";
+    likes = typeof quote.likeCount === "number" ? quote.likeCount : 0;
+    quoteEl.dataset.name = name;
+    quoteEl.dataset.likes = String(likes);
+    quoteEl.dataset.category = quote.categoryName || "";
+    const paint = (): void => {
+      textEl.textContent = quote.content || "";
+      if (bylineEl) bylineEl.textContent = byline(quote);
+      paintLike();
+      paintTag();
+      quoteEl.classList.remove("is-swapping");
+    };
+    if (reducedMotion) {
+      paint();
+      return;
+    }
+    quoteEl.classList.add("is-swapping");
+    window.setTimeout(paint, 200);
+  };
+
+  const copyValue = async (value: string, tip: string): Promise<void> => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      toast(tip);
+      return;
+    } catch (_) {
+      /* 非 HTTPS 或旧内核退回 execCommand */
+    }
+    const area = document.createElement("textarea");
+    area.value = value;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "-1000px";
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (_) {
+      ok = false;
+    }
+    area.remove();
+    toast(ok ? tip : "复制失败，请手动选择文字");
+  };
+
+  const roll = async (): Promise<void> => {
+    if (busy) return;
+    busy = true;
+    stage?.classList.add("is-loading");
+    if (nextBtn) nextBtn.disabled = true;
+    try {
+      const query = category ? `&categoryName=${encodeURIComponent(category)}` : "";
+      const response = await fetch(`${API}/sentence/random?limit=1${query}`, {
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const payload = (await response.json()) as { sentences?: HitokotoQuote[] };
+      const next = Array.isArray(payload.sentences) ? payload.sentences[0] : undefined;
+      if (!next || !next.content) throw new Error("empty");
+      apply(next);
+    } catch (_) {
+      toast(category ? "这个分类下暂时没有句子" : "取句失败，稍后再试试");
+    } finally {
+      busy = false;
+      stage?.classList.remove("is-loading");
+      if (nextBtn) nextBtn.disabled = false;
+    }
+  };
+
+  const toggleLike = async (): Promise<void> => {
+    if (busy || !name) return;
+    busy = true;
+    if (likeBtn) likeBtn.disabled = true;
+    const action = isLiked(name) ? "unlike" : "like";
+    try {
+      const response = await fetch(
+        `${API}/sentence/like?name=${encodeURIComponent(name)}&action=${action}`,
+        { headers: { Accept: "application/json" } }
+      );
+      const payload = (await response.json()) as {
+        success?: boolean;
+        message?: string;
+        sentence?: { likeCount?: number };
+      };
+      if (payload.success) {
+        rememberLike(name, action === "like");
+        likes =
+          typeof payload.sentence?.likeCount === "number"
+            ? (payload.sentence.likeCount as number)
+            : Math.max(0, likes + (action === "like" ? 1 : -1));
+        paintLike();
+      } else {
+        toast(payload.message || "操作过于频繁，稍后再试");
+      }
+    } catch (_) {
+      toast("网络异常，点赞没有成功");
+    } finally {
+      busy = false;
+      if (likeBtn) likeBtn.disabled = false;
+    }
+  };
+
+  const dialog = page.querySelector<HTMLDialogElement>("[data-hk-dialog]");
+  const form = page.querySelector<HTMLFormElement>("[data-hk-form]");
+  const select = page.querySelector<HTMLSelectElement>("[data-hk-select]");
+  const counter = page.querySelector<HTMLElement>("[data-hk-count]");
+  const sendBtn = page.querySelector<HTMLButtonElement>("[data-hk-send]");
+  const contentArea = form?.querySelector<HTMLTextAreaElement>('textarea[name="content"]') ?? null;
+
+  function fillSelect(list: HitokotoCategory[]): void {
+    if (!select) return;
+    select.textContent = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "请选择分类";
+    select.appendChild(placeholder);
+    list.forEach((item) => {
+      if (!item?.name) return;
+      const option = document.createElement("option");
+      option.value = item.name;
+      option.textContent = (item.displayName || item.name).trim();
+      select.appendChild(option);
+    });
+  }
+
+  const loadCategories = async (): Promise<void> => {
+    try {
+      const response = await fetch(`${API}/category/list`, { headers: { Accept: "application/json" } });
+      if (!response.ok) return;
+      const list = (await response.json()) as HitokotoCategory[];
+      if (!Array.isArray(list) || !list.length) return;
+      list.forEach((item) => {
+        if (!item?.name) return;
+        labels.set(item.name, (item.displayName || item.name).trim());
+        if (!chipBox) return;
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chip";
+        chip.dataset.hkCat = item.name;
+        chip.textContent = (item.displayName || item.name).trim();
+        chip.setAttribute("aria-pressed", "false");
+        chipBox.appendChild(chip);
+      });
+      paintTag();
+      fillSelect(list);
+    } catch (_) {
+      /* 接口不可用时只留“全部”，页面仍能随机取句 */
+    }
+  };
+
+  chipBox?.addEventListener("click", (event) => {
+    const target = (event.target as Element | null)?.closest<HTMLButtonElement>("[data-hk-cat]");
+    if (!target || !chipBox.contains(target)) return;
+    category = target.dataset.hkCat || "";
+    Array.from(chipBox.querySelectorAll<HTMLButtonElement>("[data-hk-cat]")).forEach((chip) => {
+      const active = (chip.dataset.hkCat || "") === category;
+      chip.classList.toggle("is-active", active);
+      chip.setAttribute("aria-pressed", String(active));
+    });
+    void roll();
+  });
+
+  nextBtn?.addEventListener("click", () => void roll());
+  likeBtn?.addEventListener("click", () => void toggleLike());
+  quoteEl.addEventListener("dblclick", () => {
+    if (!isLiked(name)) void toggleLike();
+  });
+  copyBtn?.addEventListener("click", () => void copyValue((textEl.textContent || "").trim(), "句子已复制"));
+  shareBtn?.addEventListener("click", () => {
+    const link = name ? `${location.origin}/hitokoto?sentence=${encodeURIComponent(name)}` : location.href;
+    void copyValue(link, name ? "分享链接已复制" : "链接已复制");
+  });
+
+  const closeDialog = (): void => {
+    if (!dialog) return;
+    if (typeof dialog.close === "function") dialog.close();
+    else dialog.removeAttribute("open");
+  };
+  page.querySelector<HTMLButtonElement>("[data-hk-submit]")?.addEventListener("click", () => {
+    if (!dialog) return;
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+    window.setTimeout(() => contentArea?.focus(), 60);
+  });
+  page.querySelectorAll<HTMLElement>("[data-hk-close]").forEach((btn) => {
+    btn.addEventListener("click", closeDialog);
+  });
+  dialog?.addEventListener("click", (event) => {
+    if (event.target === dialog) closeDialog();
+  });
+  contentArea?.addEventListener("input", () => {
+    if (counter) counter.textContent = `${contentArea.value.length} / 500`;
+  });
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const content = String(data.get("content") || "").trim();
+    const categoryName = String(data.get("categoryName") || "");
+    if (!content) {
+      toast("先写下一句话吧");
+      contentArea?.focus();
+      return;
+    }
+    if (!categoryName) {
+      toast("请选择分类");
+      select?.focus();
+      return;
+    }
+    if (sendBtn) {
+      sendBtn.disabled = true;
+      sendBtn.textContent = "投递中…";
+    }
+    try {
+      const response = await fetch(`${API}/sentence-submission/-/submit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          content,
+          categoryName,
+          author: String(data.get("author") || "").trim() || undefined,
+          source: String(data.get("source") || "").trim() || undefined,
+          submitterName: String(data.get("submitterName") || "").trim() || undefined,
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as { success?: boolean; message?: string };
+      if (response.ok && payload.success) {
+        toast(payload.message || "投递成功，等待审核");
+        form.reset();
+        if (counter) counter.textContent = "0 / 500";
+        closeDialog();
+      } else {
+        toast(payload.message || "投递失败，请稍后再试");
+      }
+    } catch (_) {
+      toast("网络异常，投递没有成功");
+    } finally {
+      if (sendBtn) {
+        sendBtn.disabled = false;
+        sendBtn.textContent = "投递";
+      }
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== " " && event.code !== "Space") return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("input, textarea, select, button, a, [contenteditable='true']")) return;
+    if (dialog?.open) return;
+    event.preventDefault();
+    void roll();
+  });
+
+  paintLike();
+  paintTag();
+  void loadCategories();
+}
+
+/* ------------------------------------------------------------------ *
  * Moments: local-time labels + click-to-zoom lightbox
  * ------------------------------------------------------------------ */
 
@@ -2159,6 +2500,7 @@ function boot(): void {
   initExternalLinks();
   initFooter();
   initHitokoto();
+  initHitokotoPage();
   initMbtiCard();
   initActivityPanel();
   $$("[data-current-year]").forEach((el) => (el.textContent = String(new Date().getFullYear())));
