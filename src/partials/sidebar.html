@@ -27,7 +27,7 @@
 
   <!-- Steam 状态 / steam 插件（timxs）。Finder 只在插件启用时存在，
        所以整块放在 pluginFinder 守卫里面；没有配置档时也不渲染空壳。 -->
-  <th:block th:if="${theme.config.plugins != null and theme.config.plugins.show_steam != false and pluginFinder.available('steam')}">
+  <th:block th:if="${theme.config.plugins != null and theme.config.plugins.show_steam == true and pluginFinder.available('steam')}">
     <th:block th:with="sp=${steamFinder.getProfile()}">
       <section class="widget steam-widget" th:if="${sp != null and sp.summary != null}" aria-label="Steam 状态"
                  th:with="steamAvatar=${not #strings.isEmpty(sp.summary.avatarMedium) ? sp.summary.avatarMedium : (not #strings.isEmpty(sp.summary.avatarFull) ? sp.summary.avatarFull : (sp.summary.avatar ?: ''))}">

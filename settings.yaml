@@ -978,7 +978,7 @@ spec:
           name: show_steam
           label: 侧栏显示 Steam 状态
           help: 需启用 steam 插件（timxs）。显示头像、昵称、在线状态与等级，底部可进入 /steam 游戏库；插件未安装时不渲染
-          value: true
+          value: false
         - $formkit: switch
           name: show_moments
           label: 侧栏显示「最新瞬间」
