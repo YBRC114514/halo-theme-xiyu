@@ -513,8 +513,14 @@ function initToc(): void {
 
   // While the page is scrolling the highlight must sit exactly on the active
   // row; a sliding transition made it trail one or two lines behind.
+  // BUT: a TOC click also scrolls the page, and that scroll would fire
+  // markFast() while the indicator's own glide (started by setActive) is still
+  // running. Adding "is-fast" mid-glide cancels the transform transition and
+  // restarts it when the class is removed -> the highlight visibly re-animates.
+  // Skip the fast mode during the click's lock window so the glide plays once.
   const markFast = () => {
     if (!toc) return;
+    if (performance.now() < lockUntil) return;
     toc.classList.add("is-fast");
     window.clearTimeout(fastTimer);
     fastTimer = window.setTimeout(() => toc.classList.remove("is-fast"), 150);
