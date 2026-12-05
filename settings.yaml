@@ -244,7 +244,22 @@ spec:
           value: ""
         - $formkit: text
           name: beian
-          label: 备案号
+          label: 备案号（ICP）
+          value: ""
+        - $formkit: text
+          name: beian_url
+          label: ICP 备案跳转链接
+          help: 点击备案号跳转的地址，留空则跳转到工信部备案查询官网（beian.miit.gov.cn）
+          value: ""
+        - $formkit: text
+          name: police_beian
+          label: 公安备案号
+          help: 完整一整串，例如「京公网安备 11010502000001 号」，留空不显示
+          value: ""
+        - $formkit: text
+          name: police_beian_url
+          label: 公安备案跳转链接
+          help: 点击公安备案号跳转的地址，留空则只显示文字、不可点击
           value: ""
 
     # ------------------------------------------------------------------
